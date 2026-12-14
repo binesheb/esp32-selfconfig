@@ -54,3 +54,54 @@
 - **Mapping:** CWE-494; SLSA artifact integrity/provenance; NIST SSDF PW.4.
 - **Remediation:** Sign canonical manifest bytes with a protected release key; embed only the verification public key in firmware; verify signature before trusting version, URL, size or digest; enforce HTTPS, origin allowlisting and anti-rollback.
 - **Verification:** modified manifest, wrong key, modified firmware, wrong URL/origin, replay/downgrade and interrupted update all fail closed; signed release succeeds and rollback/recovery is tested on hardware.
+
+
+## Engineering governance and implementation gates
+
+### Scope and lifecycle
+
+Reusable ESP32 provisioning and GitHub-release OTA firmware framework. Lifecycle: development/build, USB first-flash, device provisioning, stable/beta release selection, OTA update, recovery, credential reset and device decommissioning. Supported board/SoC variants and manufacturing constraints must be recorded per release; do not assume all ESP32 families support identical secure-boot/flash-encryption features.
+
+### Requirements and architecture traceability
+
+- README.md is the current user-facing setup and behavior guide; map each setup, network, release-channel, manifest, OTA and recovery requirement to source and automated/hardware tests before release.
+- Current implementation entry point: main/main.ino; PlatformIO build configuration: platformio.ini; partition layout: partitions.csv; reusable application extension: AppHooks.h; dependency declaration: libraries.txt.
+- Architecture trust boundaries: physical USB provisioning; temporary device AP and local HTTP portal; NVS-stored Wi-Fi/repository settings; Wi-Fi/TLS release lookup; manifest and firmware artifact; ESP32 OTA partition and reboot/recovery.
+- Add ADRs when changing trust anchors, provisioning model, signing-key custody, partition layout, supported chips or rollback policy. Record decision, alternatives, compatibility and recovery impact.
+- No separate PRD or ADR register was found in the paths inspected in this cycle; determine whether product requirements need a dedicated document rather than assuming one exists.
+
+### Phased delivery, owners and dependencies
+
+| Phase / task | Priority | Owner | Status | Dependencies | Acceptance gate |
+|---|---|---|---|---|---|
+| P0 — define supported boards, threat model and release lifecycle | High | NOT ASSIGNED | PLANNED | Product/platform scope | Board matrix, data-flow and threat model reviewed |
+| P1 — ESP32-SEC-001 provisioning authentication | Critical | NOT ASSIGNED | OPEN | Per-device credential or physical-presence design | Unauthenticated setup writes denied; unique credentials and reset/recovery tests pass |
+| P1 — ESP32-SEC-002 TLS server authentication | Critical | NOT ASSIGNED | OPEN | Trust-anchor and rotation design | Wrong-host, expired and untrusted certificates fail on hardware; no insecure fallback |
+| P1 — ESP32-SEC-003 signed OTA manifest/artifact | Critical | NOT ASSIGNED | OPEN | Signing-key custody, canonical manifest format | Wrong-key/tamper/replay/downgrade/wrong-origin tests fail closed; valid signed release succeeds |
+| P2 — secure boot, flash encryption and rollback | High | NOT ASSIGNED | NOT ASSESSED | Supported chip and manufacturing provisioning | Chip-specific evidence, recovery and rollback test |
+| P2 — dependency, static and supply-chain gates | High | NOT ASSIGNED | NOT ASSESSED | Reproducible toolchain | Pinned toolchain/dependencies, SCA/license/secret scan, SBOM and provenance where feasible |
+| P3 — release and operations readiness | High | NOT ASSIGNED | NOT ASSESSED | P1/P2 gates | Signed release, hardware test report, rollback/recovery and decommissioning runbook |
+
+### Test strategy and release gates
+
+- Reproducible clean build using documented Arduino IDE and PlatformIO toolchains; record compiler, board package and dependency versions.
+- Unit tests for URL/origin validation, manifest parsing, signature verification, version comparison, digest/size checks and configuration validation.
+- Hardware integration tests for setup AP expiry, provisioning authentication, NVS persistence, Wi-Fi loss, invalid TLS, OTA interruption, power loss, partition compatibility, rollback and factory reset.
+- CI: build both supported documented paths where practical; static analysis, dependency/SCA, license and secret scans; least-privilege workflow permissions and immutable action pins; generate SBOM and signed/provenanced release artifacts where feasible.
+- Release gate: no open critical/high provisioning, transport or OTA trust findings; signed publisher metadata; tested rollback/recovery; documented supported board matrix. Risk exceptions require named approver and review date.
+
+### Deployment, operations and documentation
+
+- USB first-flash remains the documented bootstrap path until a separately reviewed secure manufacturing flow exists.
+- Keep unattended OTA disabled on production devices until all P1 controls are implemented and verified on representative hardware.
+- Release operations must document signing-key custody/rotation, artifact publication, rollout cohorts, health confirmation, failed-update recovery, rollback, device credential rotation and decommissioning.
+- Observe update outcome, firmware version, failure reason and device health without logging Wi-Fi passwords, tokens or other secrets. Define retention and privacy rules for device telemetry.
+- Keep README.md, security roadmap, board compatibility matrix, provisioning guide, OTA release guide, recovery/troubleshooting and ADRs cross-linked; avoid duplicate roadmap documents.
+
+### Standards mapping
+
+NIST SSDF SP 800-218: secure design, implementation, verification and vulnerability response. CWE-306/CWE-862 for missing provisioning authorization; CWE-295 for disabled TLS peer verification; CWE-494 for unverified firmware publisher; CWE-345 for insufficient authenticity. SLSA/OpenSSF Scorecard apply to release workflow and artifact provenance. Use Espressif guidance for secure boot, flash encryption, NVS protection and OTA rollback. OWASP ASVS is not a primary firmware standard here; apply only to the HTTP provisioning surface where proportionate. No certification or compliance claim is implied.
+
+### Review boundary — 2026-12-15
+
+Fetched README.md, main/main.ino, platformio.ini and the existing security roadmap. The queried src/main.cpp, src/config.h, src/web_server.cpp and src/security.cpp paths do not exist; the project uses main/main.ino. No CI workflow contents, full directory tree, release signing workflow, hardware, serial logs or OTA production environment were inspected in this cycle. No firmware was built, no tests were run and no device/configuration was changed. All security remediations remain OPEN or NOT ASSESSED.
