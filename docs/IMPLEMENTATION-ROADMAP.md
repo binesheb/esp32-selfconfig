@@ -81,3 +81,12 @@ Documentation-only improvements may proceed. Production, credentials, personal d
 ## Security remediation register
 
 See the canonical [Security Remediation Roadmap](../SECURITY-REMEDIATION-ROADMAP.md) for device provisioning, TLS validation, OTA signing, rollback and recovery findings. Keep production OTA disabled until those controls are verified.
+
+
+## CI verification update — 2026-12-15
+
+| ID | Finding | Priority | Status | Evidence / acceptance |
+|---|---|---|---|---|
+| QA-002 | ESP32 PlatformIO build fails against the current Espressif32 9.0.0 / Arduino ESP32 4.0.0 toolchain because `main/main.ino` includes `mbedtls/sha256.h`, which is not present in the selected framework package. | High | OPEN | GitHub Actions run [49354270974](https://github.com/binesheb/esp32-selfconfig/actions/runs/49354270974), job `build`, step `pio run`; compiler error at `main/main.ino:10`. Resolve using the supported SHA-256 API/header for the pinned framework or explicitly pin a compatible framework version; then rerun the complete build and record the exact toolchain versions. |
+
+The latest recorded firmware CI result is **FAILED**, not a passing build. The build failure is separate from the open device security findings in the canonical security remediation roadmap. Do not release or deploy firmware until both the build gate and security release gates pass.
