@@ -76,3 +76,8 @@ Documentation-only improvements may proceed. Production, credentials, personal d
 | Date | Result |
 |---|---|
 | 2026-12-14 | Baseline created; project-specific state remains NOT ASSESSED pending evidence-based review |
+
+
+## Security remediation register
+
+See the canonical [Security Remediation Roadmap](../SECURITY-REMEDIATION-ROADMAP.md) for device provisioning, TLS validation, OTA signing, rollback and recovery findings. Keep production OTA disabled until those controls are verified.
