@@ -105,3 +105,23 @@ NIST SSDF SP 800-218: secure design, implementation, verification and vulnerabil
 ### Review boundary — 2026-12-15
 
 Fetched README.md, main/main.ino, platformio.ini and the existing security roadmap. The queried src/main.cpp, src/config.h, src/web_server.cpp and src/security.cpp paths do not exist; the project uses main/main.ino. No CI workflow contents, full directory tree, release signing workflow, hardware, serial logs or OTA production environment were inspected in this cycle. No firmware was built, no tests were run and no device/configuration was changed. All security remediations remain OPEN or NOT ASSESSED.
+
+
+## ESP32-SEC-004 — High — unattended OTA is enabled by default before the update trust chain is authenticated
+- **Status:** OPEN
+- **Confidence:** High.
+- **Evidence:** `main/main.ino` defines `Config::autoUpdate = true`; `loadConfig()` defaults the persisted `autoupdate` preference to true; the setup portal renders the auto-update checkbox checked when this value is true; and `setup()` calls `checkForUpdate()` automatically after Wi-Fi connection. The same OTA path uses `WiFiClientSecure::setInsecure()` and trusts an unsigned manifest whose SHA-256 digest is delivered through that unauthenticated channel (see ESP32-SEC-002 and ESP32-SEC-003).
+- **Impact / affected assets:** Freshly provisioned or reset devices may automatically install firmware without authenticated server identity or publisher identity. This materially increases exposure to malicious update delivery if the network, release metadata or repository is compromised.
+- **Mapping:** CWE-494, CWE-295, CWE-345; NIST SSDF PW.4; SLSA artifact authenticity/provenance principles; Espressif OTA/security guidance.
+- **Remediation:** Default unattended OTA to disabled for new devices and after factory reset until a signed-manifest trust model is deployed. Require explicit owner opt-in and a documented recovery path. Do not treat the opt-in as a substitute for TLS peer validation and signed publisher metadata.
+- **Verification:** Fresh NVS and factory-reset tests prove automatic OTA remains disabled; user opt-in is persisted; unsigned, invalid-signature, wrong-key, wrong-origin and replayed manifests fail closed; hardware tests verify rollback/recovery. Record reviewer/date and test evidence before VERIFIED.
+- **Residual risk:** Devices already provisioned with `autoupdate=true` may retain that setting until a controlled migration or user action; inventory and migration behavior must be designed without unexpectedly bricking deployed devices.
+
+## Reassessment — 2026-12-15
+- Re-fetched `main/main.ino`, `README.md`, `platformio.ini`, `libraries.txt`, `.github/workflows/build.yml`, `.github/workflows/release.yml`, `partitions.csv`, `AppHooks.h` and the canonical implementation roadmap.
+- Confirmed ESP32-SEC-001 (open setup AP and unauthenticated configuration POST), ESP32-SEC-002 (three `setInsecure()` TLS clients), and ESP32-SEC-003 (manifest digest without publisher signature) remain present in the current source.
+- Added ESP32-SEC-004 for automatic OTA being enabled by default while the update trust chain remains unauthenticated.
+- The build workflow is SHA-pinned and declares `contents: read`; the release workflow also scopes `contents: write` to its release job and validates tag syntax, but it does not sign the manifest or generate verifiable provenance/SBOM in the inspected workflow.
+- `platformio.ini` pins ArduinoJson 7.4.2 but uses an unpinned `espressif32` platform; no `platformio.lock` exists at the checked path. The README's claim that ArduinoJson is the only external dependency needs to be reconciled with the PlatformIO platform/framework toolchain.
+- The previously recorded QA-002 build failure was not rerun in this cycle; its present resolution state is therefore NOT ASSESSED, not closed.
+- No firmware build, unit test, hardware test, OTA exercise, release signing test or secret scan was run. No device or production configuration was changed. All four security findings remain OPEN.
