@@ -90,3 +90,12 @@ See the canonical [Security Remediation Roadmap](../SECURITY-REMEDIATION-ROADMAP
 | QA-002 | ESP32 PlatformIO build fails against the current Espressif32 9.0.0 / Arduino ESP32 4.0.0 toolchain because `main/main.ino` includes `mbedtls/sha256.h`, which is not present in the selected framework package. | High | OPEN | GitHub Actions run [49354270974](https://github.com/binesheb/esp32-selfconfig/actions/runs/49354270974), job `build`, step `pio run`; compiler error at `main/main.ino:10`. Resolve using the supported SHA-256 API/header for the pinned framework or explicitly pin a compatible framework version; then rerun the complete build and record the exact toolchain versions. |
 
 The latest recorded firmware CI result is **FAILED**, not a passing build. The build failure is separate from the open device security findings in the canonical security remediation roadmap. Do not release or deploy firmware until both the build gate and security release gates pass.
+
+
+## Security reassessment — 2026-12-15
+
+The canonical security register is the root [SECURITY-REMEDIATION-ROADMAP.md](../SECURITY-REMEDIATION-ROADMAP.md). The current source still contains ESP32-SEC-001 (unauthenticated setup AP/configuration writes), ESP32-SEC-002 (TLS peer verification disabled), and ESP32-SEC-003 (unsigned OTA manifest/publisher authenticity gap). New finding ESP32-SEC-004 records that unattended OTA is enabled by default while the update trust chain remains unauthenticated. All four remain **OPEN**; do not treat checksum comparison as publisher authentication.
+
+The current CI build failure QA-002 from workflow run 49354270974 was not rerun in this cycle and remains **NOT ASSESSED for resolution**. The build workflow is read-only and uses SHA-pinned actions; the release workflow scopes contents write permission to its release job, but the inspected release process does not sign the manifest or emit SBOM/provenance evidence. PlatformIO's Espressif platform is not version-pinned in `platformio.ini`, and no `platformio.lock` was found at the checked path.
+
+No build, test, scan, hardware/OTA exercise or device change was performed. Do not mark any finding VERIFIED without reproducible test evidence, reviewer and date.
